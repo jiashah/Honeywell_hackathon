@@ -1,46 +1,9 @@
-"""
-well_simulator.py
-------------------
-A physics-lite "digital twin" of the naturally flowing oil well described in the
-hackathon brief, calibrated against the provided reference CSV
-(Autonomous_Choke_Control_Simulated_Dataset.csv).
-
-WHY THIS EXISTS
-The reference CSV only contains 5 choke levels (30, 40, 45, 55, 65%), each held
-flat for 20-30 hours. That's not enough excitation to identify a control-oriented
-model without overfitting -- especially near the operating envelope edges (near
-0% and 100%) where safety constraints actually bind. This module reconstructs a
-plausible underlying simulator using standard petroleum nodal-analysis equations,
-calibrates its parameters to match the reference CSV's steady-state behavior and
-transient time constant, and can then be used to generate as much well-designed,
-persistently-exciting data as needed (step tests, PRBS, multilevel sequences).
-
-PHYSICS (nodal analysis: reservoir -> tubing -> choke -> flowline)
-  IPR (reservoir inflow):      Q = PI * (Pres - BHP)
-  Tubing (vertical lift):      BHP = WHP + a_tub + b_tub * Q
-  Choke (Gilbert-type, ~critical/sonic flow): Q = C_choke * u^n * WHP
-  Flowline:                    FLP = a_flp + b_flp * WHP
-
-Solving the first three simultaneously for a given choke position u gives a
-closed-form steady-state Q(u); WHP, BHP, FLP follow directly. A first-order lag
-(tau ~ 6 hr, matched to the reference CSV's rise time) represents wellbore
-storage / transient dynamics, and Gaussian measurement noise (std matched to the
-CSV's settled-block noise) is added on top.
-
-IMPORTANT ASSUMPTION - SAFE OPERATING LIMITS
-The problem statement does not supply numeric WHP / FLP / BHP safety limits (the
-real simulator would define these). SAFE_LIMITS below are a reasonable envelope
-inferred from the reference data's observed range plus margin. State this
-explicitly as an assumption in your presentation, and swap in the real limits if
-your actual course-provided simulator publishes them.
-"""
-
 import numpy as np
 import pandas as pd
 
-# ---------------------------------------------------------------------------
+   
 # Calibrated parameters (fit via least squares against the reference CSV)
-# ---------------------------------------------------------------------------
+   
 PI_RES   = 0.2664      # productivity index, bbl/hr per psi drawdown
 PRES     = 3486.6      # reservoir pressure, psi (Q=0 intercept)
 A_TUB    = 3140.50     # tubing loss intercept, psi
@@ -131,9 +94,9 @@ class WellSimulator:
         return pd.DataFrame(self.history)
 
 
-# ---------------------------------------------------------------------------
+   
 # Data-generation helpers for system identification
-# ---------------------------------------------------------------------------
+   
 
 def generate_step_test_data(levels, hold_hours=20, u0=None, seed=0):
     """Classic sequential step test, e.g. levels=[30,40,55,45,65]."""

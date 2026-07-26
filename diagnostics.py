@@ -1,11 +1,3 @@
-"""
-diagnostics.py
---------------
-Shared 5-panel scenario diagnostic plot (Oil Rate Tracking, Choke Position,
-Wellhead Pressure, Flowline Pressure, Bottom Hole Pressure) used by all three
-control paths so each script's __main__ produces the same style of figure,
-independent of which model/controller generated the closed-loop log.
-"""
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -67,9 +59,6 @@ def plot_scenario(df, title, limits=SAFE_LIMITS, savepath="scenario.png"):
     plt.close(fig)
     print(f"  saved {savepath}")
 
-
-# Canonical 3-scenario suite shared by all three scripts, so every path is
-# stress-tested the same way.
 SCENARIOS = {
     "A": dict(title="Scenario A: Startup to Target (0 -> 120 bbl/hr)",
               schedule=[(0, 120)], u0=10, n_hours=70),

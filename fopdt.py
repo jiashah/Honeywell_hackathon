@@ -1,44 +1,3 @@
-"""
-fopdt_mpc_controller.py
-------------------------
-PATH 1 (fast/safe): empirical FOPDT-style model identification + brute-force
-candidate-evaluation MPC.
-
-MODEL
-For each output y in {Q, WHP, FLP, BHP}, identify:
-  - a nonlinear steady-state gain curve y_ss(u), built from a dense up/down
-    multi-level step-test sweep (10% steps from 10-90%) run on the simulator.
-    We fit a smooth curve (not a single line) because the process visibly
-    isn't linear across the full range -- this is exactly what step tests are
-    for, and avoids pretending a linear FOPDT gain is valid everywhere.
-  - a single first-order time constant tau, fit per-transition via
-    scipy.optimize.curve_fit against the classic FOPDT step-response
-    y(t) = y0 + (yss - y0)*(1 - exp(-(t-theta)/tau)), then averaged across
-    all 16 transitions per output. All four outputs converge to ~5.5-6 hr,
-    consistent with a single shared lag -- recovered purely from data.
-
-This gives a discrete recursive predictor with NO physics assumed:
-    y[k+1] = y[k] + alpha * (y_ss(u[k+1]) - y[k]),   alpha = 1 - exp(-dt/tau)
-
-CONTROLLER (brute-force candidate MPC)
-At every control interval:
-  1. Enumerate candidate next choke positions within the allowed ramp
-     (u_prev +/- 5%, clipped to [0,100]) on a fine grid.
-  2. For each candidate, predict the output trajectory forward over a short
-     prediction horizon (holding the candidate constant across the horizon)
-     using the FOPDT model.
-  3. Reject any candidate whose predicted trajectory would breach WHP/FLP/BHP
-     limits at any point in the horizon.
-  4. Among surviving candidates, pick the one minimizing
-        (Q_end_of_horizon - Q_target)^2 + lambda_move * (u_cand - u_prev)^2
-  5. If NO candidate survives step 3 (target genuinely infeasible / already
-     near a limit), fall back to a safety objective: choose the candidate
-     that minimizes the worst predicted constraint violation, preferring to
-     move toward SAFER conditions (typically: close the choke) on ties. This
-     is what produces the required Scenario C behavior -- settle at the best
-     safe rate instead of chasing an unreachable target.
-"""
-
 import numpy as np
 import pandas as pd
 from scipy.interpolate import interp1d
@@ -50,9 +9,9 @@ OUTPUTS = ['Q', 'WHP', 'FLP', 'BHP']
 COL_MAP = {'Q': 'OilRate_bbl_hr', 'WHP': 'WHP_psi', 'FLP': 'FLP_psi', 'BHP': 'BHP_psi'}
 
 
-# ---------------------------------------------------------------------------
+  
 # 1. Identification
-# ---------------------------------------------------------------------------
+  
 
 def run_identification_sweep(hold_hours=25, seed_up=1, seed_down=2):
     def sweep(levels, seed):
@@ -106,9 +65,9 @@ def identify_fopdt(up, down):
     return ss_interp, tau_hat
 
 
-# ---------------------------------------------------------------------------
+  
 # 2. Process model (used internally by the controller for prediction)
-# ---------------------------------------------------------------------------
+  
 
 class FOPDTModel:
     def __init__(self, ss_interp, tau_hat, dt=DT_HR):
@@ -130,9 +89,9 @@ class FOPDTModel:
         return traj
 
 
-# ---------------------------------------------------------------------------
+  
 # 3. Brute-force candidate MPC
-# ---------------------------------------------------------------------------
+  
 
 class BruteForceMPC:
     def __init__(self, model: FOPDTModel, horizon_hr=6, grid_step=0.25, lambda_move=0.02,
@@ -191,9 +150,9 @@ class BruteForceMPC:
             return float(best_fallback), False
 
 
-# ---------------------------------------------------------------------------
+  
 # 4. Closed-loop scenario runner
-# ---------------------------------------------------------------------------
+  
 
 def run_scenario(controller: BruteForceMPC, target_schedule, u0=30.0, n_hours=None, seed=42):
     """target_schedule: list of (start_hour, target_Q) tuples, e.g.

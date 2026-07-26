@@ -1,58 +1,3 @@
-"""
-physics_nodal_model.py
-------------------------
-PATH 3 (standout/differentiator): physics-lite nodal-analysis model +
-brute-force candidate MPC.
-
-MODEL
-Unlike Path 1 (empirical curve fit) and Path 2 (empirical linear ARX), this
-model is built from the actual petroleum-engineering equations that govern a
-naturally flowing well, and only the *physical* parameters (productivity
-index, tubing loss coefficients, choke coefficient/exponent, flowline
-coefficients) are fit to data -- the functional FORM is physics, not curve-
-fitting:
-
-  IPR (reservoir inflow):      Q = PI * (Pres - BHP)
-  Tubing (vertical lift):      BHP = WHP + a_tub + b_tub * Q
-  Choke (Gilbert-type,
-   critical/sonic flow):       Q = C * u^n * WHP
-  Flowline:                    FLP = a_flp + b_flp * WHP
-
-Solving the first three simultaneously gives a CLOSED FORM for steady-state
-Q(u) (no iterative solver needed):
-  Q_ss(u) = PI*(Pres - a_tub) / (1 + PI/(C*u^n) + PI*b_tub)
-  WHP_ss = Q_ss/(C*u^n) ;  BHP_ss = WHP_ss + a_tub + b_tub*Q_ss ;  FLP_ss = a_flp + b_flp*WHP_ss
-
-IDENTIFICATION PROCEDURE (honest, from data only -- no shortcuts)
-  1. A dense bidirectional step sweep (5% increments, 5-95%, both up and
-     down, held long enough to settle) is generated from the plant.
-  2. Physical parameters are fit in two stages:
-       Stage 1 - sequential linear/log-linear regressions (IPR from BHP vs Q,
-         tubing loss from (BHP-WHP) vs Q, choke coefficient+exponent from
-         log(Q/WHP) vs log(u), flowline from FLP vs WHP) -- fast, and each
-         stage is individually interpretable/defensible.
-       Stage 2 - joint nonlinear least-squares refinement (scipy.optimize.
-         least_squares) over all 8 parameters simultaneously against all
-         steady points at once, using Stage 1 as the initial guess. This
-         squeezes out any bias the sequential linearization introduced.
-  3. Dynamics: a first-order time constant per output, fit the same way as
-     Path 1 (curve_fit per transition, averaged) -- ~6hr across all outputs,
-     consistent with the other two paths.
-  4. VALIDATION ON HELD-OUT DATA the fit never saw: an independent 300hr PRBS
-     trajectory (different random seed) is run open-loop through the fitted
-     model and compared against the true plant response. See
-     nodal_model_validation.png / validate_on_holdout() for RMSE/R^2/MAPE.
-
-CONTROLLER
-Reuses the exact same brute-force candidate-evaluation MPC from Path 1
-(fopdt_mpc_controller.BruteForceMPC) -- it only depends on a model exposing
-predict_horizon(state0, u_const, horizon_steps), which this module provides.
-Swapping the model without touching the controller is itself a nice
-illustration of a clean model/controller separation. (A nonlinear-QP version
-of this same model is also straightforward via scipy SLSQP, following the
-same pattern as Path 2, if you'd rather show that instead of brute force.)
-"""
-
 import json
 import numpy as np
 import pandas as pd
@@ -64,9 +9,9 @@ OUTPUTS = ['Q', 'WHP', 'FLP', 'BHP']
 COL_MAP = {'Q': 'OilRate_bbl_hr', 'WHP': 'WHP_psi', 'FLP': 'FLP_psi', 'BHP': 'BHP_psi'}
 
 
-# ---------------------------------------------------------------------------
+   
 # 1. Identification data
-# ---------------------------------------------------------------------------
+   
 
 def run_dense_sweep(hold_hours=25, seed_up=101, seed_down=102):
     levels_up = list(range(5, 96, 5))
@@ -91,9 +36,9 @@ def _steady_points(df, tail_n=6):
     return pd.DataFrame(pts, columns=['u', 'Q', 'WHP', 'FLP', 'BHP']).sort_values('u')
 
 
-# ---------------------------------------------------------------------------
+   
 # 2. Physics parameter identification
-# ---------------------------------------------------------------------------
+   
 
 def _nodal_residuals(theta, u, Qd, WHPd, FLPd, BHPd):
     PI, Pres, a_tub, b_tub, C, n, a_flp, b_flp = theta
@@ -169,9 +114,9 @@ def identify_time_constants(up, down):
     return {o: float(np.mean(taus[o])) for o in OUTPUTS}
 
 
-# ---------------------------------------------------------------------------
+   
 # 3. Physics-lite dynamic model (same predict_horizon interface as Path 1)
-# ---------------------------------------------------------------------------
+   
 
 class PhysicsNodalModel:
     def __init__(self, params, tau_hat, dt=DT_HR):
@@ -206,9 +151,9 @@ class PhysicsNodalModel:
         return {o: y_prev[o] + self.alpha[o] * (yss[o] - y_prev[o]) for o in OUTPUTS}
 
 
-# ---------------------------------------------------------------------------
+   
 # 4. Held-out accuracy validation
-# ---------------------------------------------------------------------------
+   
 
 def validate_on_holdout(model: PhysicsNodalModel, holdout_df):
     """Drives the model open-loop with the SAME choke sequence as the held-out

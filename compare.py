@@ -1,22 +1,3 @@
-"""
-compare_all.py
---------------
-Runs all 3 paths under IDENTICAL conditions, PRINTS the metrics tables, and
-saves comparison graphs (PNG) into ./final_res/ so the three models can be
-judged side-by-side:
-
-  1. Identification accuracy   -> open-loop prediction on a common held-out
-                                   PRBS trajectory each model never trained on
-  2. Closed-loop control perf  -> same 3 scenarios, same plant seed, for each
-                                   controller:
-        A: feasible moderate target   (target_Q = 120)
-        B: feasible but near-limit    (target_Q = 165)
-        C: infeasible / above ceiling (target_Q = 250)
-  3. Compute cost               -> wall-clock time per control step
-
-Run: python3 compare_all.py
-Output: ./final_res/*.png  (+ *.csv with the raw numbers behind each graph)
-"""
 import os
 import time
 import numpy as np
@@ -51,10 +32,8 @@ MODEL_COLORS = {"Path1_FOPDT": "tab:blue", "Path2_StateSpace_QP": "tab:purple", 
 def opath(fname):
     return os.path.join(OUTDIR, fname)
 
-
-# ---------------------------------------------------------------------------
 # 1. Fit all three models once
-# ---------------------------------------------------------------------------
+
 print("=" * 70)
 print("IDENTIFICATION")
 print("=" * 70)
@@ -81,9 +60,9 @@ model3 = physics.PhysicsNodalModel(params3, tau3)
 print(f"[Path3 Physics]    fit in {time.time()-t0:.1f}s   tau={tau3}")
 
 
-# ---------------------------------------------------------------------------
+ 
 # 2. Common held-out open-loop validation (fair comparison of model accuracy)
-# ---------------------------------------------------------------------------
+ 
 print("\n" + "=" * 70)
 print("OPEN-LOOP HELD-OUT ACCURACY (same trajectory, unseen by all 3 fits)")
 print("=" * 70)
@@ -158,9 +137,9 @@ print(acc_df.pivot(index="Model", columns="Output", values="MAPE_pct").round(2).
 acc_df.to_csv(opath("identification_accuracy.csv"), index=False)
 
 
-# ---------------------------------------------------------------------------
+ 
 # 2b. Identification comparison graphs
-# ---------------------------------------------------------------------------
+ 
 def grouped_bar(pivot_df, ylabel, title, fname, ylim=None):
     outputs = list(pivot_df.columns)
     models = list(pivot_df.index)
@@ -193,9 +172,9 @@ grouped_bar(acc_df.pivot(index="Model", columns="Output", values="MAPE_pct"),
             "MAPE (%)", "Identification Accuracy: MAPE by Output", "identification_mape.png")
 
 
-# ---------------------------------------------------------------------------
+ 
 # 3. Closed-loop control performance metrics
-# ---------------------------------------------------------------------------
+ 
 def control_metrics(df, target_Q, limits=SAFE_LIMITS):
     q = df.OilRate_bbl_hr.values
     t = df.Time_hr.values
@@ -267,9 +246,9 @@ print(res_df.to_string(index=False))
 res_df.to_csv(opath("comparison_results.csv"), index=False)
 
 
-# ---------------------------------------------------------------------------
+ 
 # 3b. Closed-loop comparison graphs (Scenarios A & B: feasible)
-# ---------------------------------------------------------------------------
+ 
 feasible_scens = ["A_feasible_120", "B_near_limit_165"]
 metrics_to_plot = [("SS_Error", "SS Error (bbl/hr)"), ("Overshoot_pct", "Overshoot (%)"),
                     ("Settle_Time_hr", "Settling Time (hr)"), ("Move_Effort", "Total Choke Movement (%)")]
@@ -295,9 +274,9 @@ plt.close(fig)
 print(f"  saved {opath('scenario_AB_metrics.png')}")
 
 
-# ---------------------------------------------------------------------------
+ 
 # 3c. Scenario C (infeasible) — safety/constraint comparison
-# ---------------------------------------------------------------------------
+ 
 sub_c = res_df[res_df.Scenario == "C_infeasible_250"]
 fig, axes = plt.subplots(1, 2, figsize=(11, 5))
 x = np.arange(len(MODEL_NAMES))
@@ -324,9 +303,9 @@ plt.close(fig)
 print(f"  saved {opath('scenario_C_violations.png')}")
 
 
-# ---------------------------------------------------------------------------
+ 
 # 3d. Compute cost comparison
-# ---------------------------------------------------------------------------
+ 
 avg_sec = res_df.groupby("Model")["Sec_per_step"].mean().reindex(MODEL_NAMES)
 fig, ax = plt.subplots(figsize=(7, 5))
 ax.bar(MODEL_NAMES, avg_sec.values, color=[MODEL_COLORS[m] for m in MODEL_NAMES])
@@ -340,9 +319,9 @@ plt.close(fig)
 print(f"  saved {opath('compute_cost.png')}")
 
 
-# ---------------------------------------------------------------------------
+ 
 # 3e. Overlay trajectory comparison — all 3 models on the same axes, per scenario
-# ---------------------------------------------------------------------------
+ 
 def overlay_scenario(scen_name, target, limits=SAFE_LIMITS):
     fig, axes = plt.subplots(3, 2, figsize=(14, 11))
     fig.suptitle(f"Model Comparison \u2014 {scen_name} (target={target})", fontsize=15)
